@@ -3,7 +3,7 @@
 ## Development setup
 
 ```bash
-git clone https://github.com/ipradhansk/atomic-attribute-graph.git
+git clone https://github.com/pradhan-is/atomic-attribute-graph.git
 cd atomic-attribute-graph
 pip install -e ".[dev,dbt]"
 ```

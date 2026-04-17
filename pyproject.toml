@@ -43,8 +43,8 @@ dbt = [
 [project.urls]
 Homepage = "https://pradhan.is/blogs/atomic-attribute-graph-cdp-framework"
 Demo = "https://pradhan.is/app/aag-explorer"
-Repository = "https://github.com/ipradhansk/atomic-attribute-graph"
-Issues = "https://github.com/ipradhansk/atomic-attribute-graph/issues"
+Repository = "https://github.com/pradhan-is/atomic-attribute-graph"
+Issues = "https://github.com/pradhan-is/atomic-attribute-graph/issues"
 
 [tool.ruff]
 line-length = 100
