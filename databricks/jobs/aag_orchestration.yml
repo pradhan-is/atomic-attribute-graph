@@ -1,0 +1,81 @@
+# AAG Orchestration Job
+# Runs the full pipeline: DLT (bronze → silver) then dbt (silver → gold).
+# Deploy: databricks jobs create --json @databricks/jobs/aag_orchestration.yml
+
+name: aag_full_pipeline
+max_concurrent_runs: 1
+
+schedule:
+  quartz_cron_expression: "0 0 */2 * * ?"   # every 2 hours
+  timezone_id: "Europe/Berlin"
+  pause_status: UNPAUSED
+
+job_clusters:
+  - job_cluster_key: aag_shared_cluster
+    new_cluster:
+      spark_version: "15.4.x-scala2.12"
+      node_type_id: "Standard_DS3_v2"
+      enable_elastic_disk: true
+      autoscale:
+        min_workers: 2
+        max_workers: 6
+      spark_conf:
+        spark.databricks.delta.optimizeWrite.enabled: "true"
+        spark.databricks.delta.autoCompact.enabled: "true"
+
+tasks:
+  # ── Step 1: DLT pipeline (Bronze → Silver graph tables) ──────────────
+  - task_key: run_dlt_pipeline
+    pipeline_task:
+      pipeline_id: "{{aag_dlt_pipeline_id}}"
+      full_refresh: false
+
+  # ── Step 2: dbt seed (only runs if config tables need refresh) ────────
+  - task_key: dbt_seed
+    depends_on:
+      - task_key: run_dlt_pipeline
+    dbt_task:
+      project_directory: /Repos/aag/dbt
+      commands:
+        - dbt seed --select attribute_name_registry source_priority --full-refresh
+      warehouse_id: "{{sql_warehouse_id}}"
+      catalog: c360
+      schema: config
+
+  # ── Step 3: dbt run (Silver → Gold) ───────────────────────────────────
+  - task_key: dbt_run_gold
+    depends_on:
+      - task_key: run_dlt_pipeline
+    dbt_task:
+      project_directory: /Repos/aag/dbt
+      commands:
+        - dbt run --select silver gold --vars '{"catalog": "c360"}'
+      warehouse_id: "{{sql_warehouse_id}}"
+      catalog: c360
+      schema: gold
+
+  # ── Step 4: dbt test ───────────────────────────────────────────────────
+  - task_key: dbt_test
+    depends_on:
+      - task_key: dbt_run_gold
+    dbt_task:
+      project_directory: /Repos/aag/dbt
+      commands:
+        - dbt test --select silver gold
+      warehouse_id: "{{sql_warehouse_id}}"
+      catalog: c360
+      schema: gold
+
+  # ── Step 5: Monitoring refresh ─────────────────────────────────────────
+  - task_key: monitoring_refresh
+    depends_on:
+      - task_key: dbt_test
+    sql_task:
+      query:
+        query_id: "{{monitoring_query_id}}"
+      warehouse_id: "{{sql_warehouse_id}}"
+
+email_notifications:
+  on_failure:
+    - studio@pradhan.is
+  no_alert_for_skipped_runs: true

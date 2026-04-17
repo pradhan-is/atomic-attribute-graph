@@ -1,0 +1,23 @@
+# Copy this file to ~/.dbt/profiles.yml and fill in your values.
+# Do NOT commit profiles.yml — it contains secrets.
+
+aag_databricks:
+  target: dev
+  outputs:
+    dev:
+      type: databricks
+      host: "<workspace>.azuredatabricks.net"
+      http_path: "/sql/1.0/warehouses/<warehouse_id>"
+      token: "{{ env_var('DBT_DATABRICKS_TOKEN') }}"
+      catalog: c360_dev
+      schema: gold
+      threads: 4
+
+    prod:
+      type: databricks
+      host: "<workspace>.azuredatabricks.net"
+      http_path: "/sql/1.0/warehouses/<warehouse_id>"
+      token: "{{ env_var('DBT_DATABRICKS_TOKEN') }}"
+      catalog: c360
+      schema: gold
+      threads: 8

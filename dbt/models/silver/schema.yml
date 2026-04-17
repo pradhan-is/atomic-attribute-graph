@@ -1,0 +1,42 @@
+version: 2
+
+models:
+  - name: resolved_attributes
+    description: >
+      One row per (source_node_id, rel_type) — the winning attribute value
+      after field-level timestamp resolution. Resolution order: latest
+      updated_at → highest confidence → lowest source_priority rank.
+    columns:
+      - name: source_node_id
+        data_type: string
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+      - name: rel_type
+        data_type: string
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+      - name: attribute_value
+        data_type: string
+        tests:
+          - not_null
+      - name: source_system
+        data_type: string
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['salesforce', 'sap', 'shopify', 'segment', 'zendesk']
+      - name: field_updated_at
+        data_type: timestamp
+        tests:
+          - not_null
+      - name: confidence
+        data_type: double
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0.0
+              max_value: 1.0

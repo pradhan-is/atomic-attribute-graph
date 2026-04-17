@@ -1,0 +1,39 @@
+name: atomic_attribute_graph
+version: "1.0.0"
+config-version: 2
+
+profile: aag_databricks
+
+model-paths: ["models"]
+seed-paths:  ["seeds"]
+test-paths:  ["tests"]
+macro-paths: ["macros"]
+analysis-paths: ["analyses"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  catalog: c360
+  graph_schema: graph
+  gold_schema: gold
+  config_schema: config
+
+models:
+  atomic_attribute_graph:
+    +persist_docs:
+      relation: true
+      columns: true
+
+    silver:
+      +schema: graph
+      +materialized: view
+      +contract:
+        enforced: true
+
+    gold:
+      +schema: gold
+      +materialized: table
+      +contract:
+        enforced: true
+      +post-hook:
+        - "OPTIMIZE {{ this }} ZORDER BY (customer_id)"

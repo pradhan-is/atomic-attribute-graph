@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # ── Python: lint + unit tests ──────────────────────────────────────────
+  python:
+    name: Python lint & test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Lint (ruff)
+        run: ruff check src/ tests/
+
+      - name: Type check (mypy)
+        run: mypy src/aag/
+
+      - name: Unit tests
+        run: pytest tests/ -v --cov=src/aag --cov-report=xml
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v4
+        with:
+          file: coverage.xml
+
+  # ── dbt: compile + parse ───────────────────────────────────────────────
+  dbt:
+    name: dbt compile
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dbt
+        run: pip install "dbt-databricks>=1.8.0" "dbt-utils>=1.2.0"
+
+      - name: Write CI profiles.yml
+        run: |
+          mkdir -p ~/.dbt
+          cat > ~/.dbt/profiles.yml << 'EOF'
+          aag_databricks:
+            target: ci
+            outputs:
+              ci:
+                type: databricks
+                host: "ci.placeholder.databricks.com"
+                http_path: "/sql/1.0/warehouses/placeholder"
+                token: "placeholder"
+                catalog: c360_ci
+                schema: gold
+                threads: 1
+          EOF
+
+      - name: dbt deps
+        working-directory: dbt
+        run: dbt deps
+
+      - name: dbt compile (parse check)
+        working-directory: dbt
+        run: dbt compile --no-write-json
+        # compile validates SQL syntax and Jinja without running queries
+
+  # ── SQL: lint with SQLFluff ────────────────────────────────────────────
+  sql-lint:
+    name: SQLFluff lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install SQLFluff
+        run: pip install "sqlfluff>=3.0.0"
+
+      - name: Lint dbt models
+        run: sqlfluff lint dbt/models/ --dialect databricks
+
+      - name: Lint Databricks SQL
+        run: sqlfluff lint databricks/setup/ databricks/monitoring/ --dialect databricks

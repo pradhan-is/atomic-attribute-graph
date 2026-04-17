@@ -1,0 +1,6 @@
+source_system,priority,notes
+salesforce,1,CRM is master for contact data post-sales
+sap,2,ERP is master for billing address and legal entity
+shopify,3,Commerce master for email consent and purchase contact
+zendesk,4,Support portal — customer self-service updates
+segment,5,Behavioural tracking — lowest trust for PII fields

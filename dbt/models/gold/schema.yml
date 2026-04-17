@@ -1,0 +1,63 @@
+version: 2
+
+models:
+  - name: customer_profile
+    description: >
+      Flat customer profile pivoted from resolved_attributes.
+      Each field is attributed to its winning source system.
+    latest_version: 2
+    versions:
+      - v: 1
+        defined_in: customer_profile_v1
+        deprecation_date: "2027-01-01"
+        description: "Baseline schema — value columns only, no source attribution."
+      - v: 2
+        defined_in: customer_profile_v2
+        description: "Adds source attribution, field-level updated_at, and extensions MAP."
+    columns:
+      - name: customer_id
+        data_type: string
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - unique
+      - name: email
+        data_type: string
+        tests:
+          - dbt_utils.not_empty_string
+      - name: email_consent
+        data_type: string
+        tests:
+          - accepted_values:
+              values: ['true', 'false', null]
+              quote: false
+      - name: profile_resolved_at
+        data_type: timestamp
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_of_type:
+              column_type: timestamp
+          - dbt_expectations.expect_column_max_to_be_between:
+              max_value: 1
+              strictly: false
+              # Fails if the table hasn't refreshed in more than 4 hours
+              row_condition: "profile_resolved_at < DATEADD(HOUR, -4, CURRENT_TIMESTAMP())"
+
+  - name: company_assets
+    description: >
+      Two-hop traversal: company → OWNS → asset.
+      One row per (company, asset) pair. Used for ABM and renewal workflows.
+    columns:
+      - name: company_id
+        data_type: string
+        tests:
+          - not_null
+      - name: asset_id
+        data_type: string
+        tests:
+          - not_null
+      - name: product
+        data_type: string
+        tests:
+          - not_null

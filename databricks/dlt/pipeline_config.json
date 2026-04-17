@@ -1,0 +1,38 @@
+{
+  "name": "aag_silver_pipeline",
+  "edition": "ADVANCED",
+  "continuous": false,
+  "development": false,
+  "photon": true,
+  "libraries": [
+    {
+      "notebook": {
+        "path": "/Repos/aag/databricks/dlt/aag_pipeline"
+      }
+    }
+  ],
+  "configuration": {
+    "catalog": "c360",
+    "bronze_schema": "bronze",
+    "graph_schema": "graph",
+    "config_schema": "config",
+    "pipelines.applyChangesPreviewEnabled": "true"
+  },
+  "clusters": [
+    {
+      "label": "default",
+      "autoscale": {
+        "min_workers": 2,
+        "max_workers": 8,
+        "mode": "ENHANCED"
+      },
+      "spark_conf": {
+        "spark.databricks.delta.optimizeWrite.enabled": "true",
+        "spark.databricks.delta.autoCompact.enabled": "true"
+      }
+    }
+  ],
+  "target": "graph",
+  "catalog": "c360",
+  "storage": "abfss://aag@<storage_account>.dfs.core.windows.net/dlt"
+}
